@@ -1,0 +1,97 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: previewenvironments.platform.ohanyere.cv
+spec:
+  group: platform.ohanyere.cv
+  scope: Cluster
+  names:
+    plural: previewenvironments
+    singular: previewenvironment
+    kind: PreviewEnvironment
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    subresources: {status: {}}
+    additionalPrinterColumns:
+    - {name: Phase, type: string, jsonPath: .status.phase}
+    - {name: URL, type: string, jsonPath: .status.url}
+    - {name: Expires, type: date, jsonPath: .status.expiresAt}
+    schema:
+      openAPIV3Schema:
+        type: object
+        required: [spec]
+        properties:
+          spec:
+            type: object
+            required: [owner, image]
+            x-kubernetes-validations:
+            - rule: "!has(self.db) || !has(self.database)"
+              message: Use database or the flat db field
+            - rule: "self.owner == oldSelf.owner"
+              message: Owner is immutable
+            - rule: "(has(self.taskId) && self.owner.type == 'agent' && !has(self.pr) && (!has(self.source) || !has(self.source.pr))) || (!has(self.taskId) && ((has(self.source) && has(self.source.pr) && has(self.source.repo) && !has(self.pr)) || (has(self.pr) && has(self.repo) && !has(self.source))))"
+              message: Supply a repository and PR or an agent taskId
+            - rule: "has(self.taskId) == has(oldSelf.taskId) && (!has(self.taskId) || self.taskId == oldSelf.taskId) && has(self.pr) == has(oldSelf.pr) && (!has(self.pr) || (self.pr == oldSelf.pr && self.repo == oldSelf.repo)) && (!has(self.source) || !has(self.source.pr) || (self.source.pr == oldSelf.source.pr && self.source.repo == oldSelf.source.repo))"
+              message: Task and PR identity are immutable
+            - rule: "duration(self.ttl) >= duration('1s')"
+              message: TTL must be a positive duration of at least one second
+            properties:
+              owner:
+                type: object
+                required: [type, id]
+                properties:
+                  type: {type: string, enum: [human, agent]}
+                  id: {type: string, maxLength: 63, pattern: '^[a-zA-Z0-9]([-_.a-zA-Z0-9]*[a-zA-Z0-9])?$'}
+              source:
+                type: object
+                properties:
+                  repo: {type: string, minLength: 1, maxLength: 256}
+                  pr: {type: integer, format: int64, minimum: 1}
+                  sha: {type: string, maxLength: 128}
+              repo: {type: string, minLength: 1, maxLength: 256}
+              pr: {type: integer, format: int64, minimum: 1}
+              db: {type: boolean}
+              taskId: {type: string, minLength: 1, maxLength: 256}
+              image: {type: string, minLength: 1}
+              port: {type: integer, format: int32, minimum: 1, maximum: 65535, default: 8080}
+              ttl: {type: string, default: 24h, maxLength: 48}
+              env:
+                type: array
+                x-kubernetes-list-type: map
+                x-kubernetes-list-map-keys: [name]
+                items:
+                  type: object
+                  required: [name, value]
+                  properties:
+                    name: {type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]*$'}
+                    value: {type: string}
+              database:
+                type: object
+                properties:
+                  enabled: {type: boolean, default: false}
+                  size: {type: string, enum: [small, medium], default: small}
+              resources:
+                type: object
+                default: {cpu: 500m, memory: 512Mi}
+                properties:
+                  cpu: {type: string, default: 500m}
+                  memory: {type: string, default: 512Mi}
+          status:
+            type: object
+            properties:
+              phase: {type: string, enum: [Pending, Ready, Expiring, Failed]}
+              url: {type: string}
+              namespace: {type: string}
+              namespaceUID: {type: string}
+              readyOnce: {type: boolean}
+              expiresAt: {type: string, format: date-time, nullable: true}
+              observedGeneration: {type: integer, format: int64}
+              retryCount: {type: integer}
+              nextRetry: {type: string, format: date-time}
+              conditions:
+                type: array
+                items:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true

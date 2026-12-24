@@ -1,0 +1,10 @@
+apiVersion: platform.ohanyere.cv/v1alpha1
+kind: PreviewEnvironment
+metadata: {name: task-check}
+spec:
+  owner: {type: agent, id: review-bot}
+  taskId: check
+  image: adminer:standalone
+  env: [{name: APP_MODE, value: review}]
+  database: {enabled: true, size: small}
+  ttl: 1h

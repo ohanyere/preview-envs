@@ -1,0 +1,10 @@
+apiVersion: platform.ohanyere.cv/v1alpha1
+kind: PreviewEnvironment
+metadata: {name: demo}
+spec:
+  owner: {type: human, id: demo}
+  source: {repo: demo, pr: 17, sha: initial}
+  image: nginx:alpine
+  port: 80
+  ttl: 24h
+  resources: {cpu: 500m, memory: 512Mi}

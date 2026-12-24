@@ -1,0 +1,2 @@
+ok  	github.com/ohanyere/preview-envs/tests	3.544s [no tests to run]
+exit 0

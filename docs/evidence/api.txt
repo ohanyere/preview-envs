@@ -1,0 +1,5 @@
+=== RUN   TestWireAndCopy
+--- PASS: TestWireAndCopy (0.00s)
+PASS
+ok  	github.com/ohanyere/preview-envs/api/v1alpha1	0.705s
+exit 0

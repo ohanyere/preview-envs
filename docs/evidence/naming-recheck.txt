@@ -1,0 +1,5 @@
+=== RUN   TestDNSName
+--- PASS: TestDNSName (0.00s)
+PASS
+ok  	command-line-arguments	0.033s
+exit 0

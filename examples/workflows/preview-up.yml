@@ -1,0 +1,46 @@
+name: Preview up
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+permissions:
+  contents: read
+concurrency:
+  group: preview-${{ github.event.number }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: previews
+    env:
+      CONFIG: ${{ secrets.PREVIEW_KUBECONFIG }}
+      PR: ${{ github.event.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      OWNER: ${{ github.event.pull_request.user.login }}
+      IMAGE: ${{ vars.PREVIEW_IMAGE }}
+      PORT: ${{ vars.PREVIEW_PORT || '8080' }}
+    steps:
+      - name: Apply the image published by CI and report its URL
+        shell: bash
+        run: |
+          set -eu
+          umask 077
+          export KUBECONFIG="$RUNNER_TEMP/preview-config"
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          printf '%s' "$CONFIG" > "$KUBECONFIG"
+          name="preview-$GITHUB_REPOSITORY_ID-$PR"
+          kubectl apply -f - <<YAML
+          apiVersion: platform.ohanyere.cv/v1alpha1
+          kind: PreviewEnvironment
+          metadata: {name: $name}
+          spec:
+            owner: {type: human, id: "$OWNER"}
+            source: {repo: "$GITHUB_REPOSITORY", pr: $PR, sha: "$SHA"}
+            image: "${IMAGE:?configure PREVIEW_IMAGE}:$SHA"
+            port: $PORT
+            ttl: 24h
+          YAML
+          generation=$(kubectl get "previewenvironment/$name" -o jsonpath='{.metadata.generation}')
+          kubectl wait "previewenvironment/$name" --for=jsonpath='{.status.observedGeneration}'="$generation" --timeout=90s
+          kubectl wait "previewenvironment/$name" --for=condition=Ready --timeout=180s
+          kubectl get "previewenvironment/$name" -o jsonpath='{.status.url}' >> "$GITHUB_STEP_SUMMARY"

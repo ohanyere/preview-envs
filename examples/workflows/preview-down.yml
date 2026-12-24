@@ -1,0 +1,27 @@
+name: Preview down
+on:
+  pull_request:
+    types: [closed]
+permissions:
+  contents: read
+concurrency:
+  group: preview-${{ github.event.number }}
+  cancel-in-progress: true
+jobs:
+  cleanup:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: previews
+    env:
+      CONFIG: ${{ secrets.PREVIEW_KUBECONFIG }}
+      PR: ${{ github.event.number }}
+    steps:
+      - name: Delete the preview
+        shell: bash
+        run: |
+          set -eu
+          umask 077
+          export KUBECONFIG="$RUNNER_TEMP/preview-config"
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          printf '%s' "$CONFIG" > "$KUBECONFIG"
+          kubectl delete previewenvironment "preview-$GITHUB_REPOSITORY_ID-$PR" --ignore-not-found --wait=false
