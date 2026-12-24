@@ -29,6 +29,7 @@ import (
 const finalizer = api.Prefix + "preview-cleanup"
 const maxRetries = 4
 
+// Reconciler maintains the resources owned by preview requests.
 type Reconciler struct {
 	client.Client
 	Domain            string
@@ -40,6 +41,7 @@ type Reconciler struct {
 	expired, rejected prometheus.Counter
 }
 
+// Metrics registers preview controller metrics.
 func (r *Reconciler) Metrics(reg prometheus.Registerer) error {
 	r.count = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "preview_envs", Help: "Current previews by phase and owner type."}, []string{"phase", "owner_type"})
 	r.duration = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "preview_create_duration_seconds", Help: "Time until first readiness.", Buckets: []float64{1, 5, 10, 30, 60, 90, 120, 300}})
@@ -53,6 +55,7 @@ func (r *Reconciler) Metrics(reg prometheus.Registerer) error {
 	return nil
 }
 
+// Reconcile brings one preview closer to its desired state.
 func (r *Reconciler) Reconcile(ctx context.Context, key ctrl.Request) (ctrl.Result, error) {
 	var list api.PreviewEnvironmentList
 	if err := r.List(ctx, &list); err != nil {

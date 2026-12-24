@@ -28,7 +28,7 @@ The controller reconciles each cluster-scoped `PreviewEnvironment` into a namesp
 
 ## Quick start
 
-For a local compile and unit check, install Go 1.25.5 or newer and run `make build test`. For a disposable cluster demo, install kind, Docker and kubectl. Supply compatible local CNI and ingress-nginx manifests. The CNI must enforce ingress and egress NetworkPolicy. Use a fresh shell and a new cluster name.
+For a local compile and unit check, install Go 1.26 or newer and run `make build test`. For a disposable cluster demo, install kind, Docker and kubectl. Supply compatible local CNI and ingress-nginx manifests. The CNI must enforce ingress and egress NetworkPolicy. Use a fresh shell and a new cluster name.
 
 ```sh
 export KUBECONFIG="$(mktemp -d)/config"

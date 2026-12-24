@@ -11,13 +11,16 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
+// Interval specifies the expiry check cadence.
 const Interval = 10 * time.Second
 
+// Delete guards deletion with object identity and version preconditions.
 func Delete(ctx context.Context, c client.Client, o client.Object) error {
 	uid, rv := o.GetUID(), o.GetResourceVersion()
 	return client.IgnoreNotFound(c.Delete(ctx, o, client.Preconditions{UID: &uid, ResourceVersion: &rv}))
 }
 
+// Audit lists preview namespaces without a matching live request.
 func Audit(ctx context.Context, c client.Reader) ([]string, error) {
 	var ns v.NamespaceList
 	if err := c.List(ctx, &ns, client.MatchingLabels{render.Preview: "true"}); err != nil {

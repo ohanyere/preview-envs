@@ -16,10 +16,16 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
+// UID labels resources with their owning request UID.
 const UID = api.Prefix + "preview-uid"
+
+// Preview marks namespaces managed by this controller.
 const Preview = api.Prefix + "preview"
+
+// Expiry annotates a namespace with its expiry timestamp.
 const Expiry = api.Prefix + "expires-at"
 
+// Name derives a namespace name from the pull request or task.
 func Name(s api.Spec) string {
 	repo, pr := s.Source.Repo, s.Source.PR
 	if s.PR != 0 {
@@ -28,10 +34,12 @@ func Name(s api.Spec) string {
 	return dnsName(repo, pr, s.TaskID)
 }
 
+// Metadata applies identity and ownership labels to a namespaced object.
 func Metadata(p *api.PreviewEnvironment, name string) m.ObjectMeta {
 	return m.ObjectMeta{Name: name, Namespace: Name(p.Spec), Labels: map[string]string{UID: string(p.UID), api.Prefix + "owner-type": p.Spec.Owner.Type, api.Prefix + "owner-id": p.Spec.Owner.ID}}
 }
 
+// Namespace renders the isolation boundary for a preview.
 func Namespace(p *api.PreviewEnvironment) *v.Namespace {
 	meta := Metadata(p, Name(p.Spec))
 	meta.Namespace = ""
@@ -40,6 +48,7 @@ func Namespace(p *api.PreviewEnvironment) *v.Namespace {
 	return &v.Namespace{ObjectMeta: meta}
 }
 
+// Peer selects a namespace and optionally a subset of its pods.
 func Peer(ns string, labels map[string]string) n.NetworkPolicyPeer {
 	peer := n.NetworkPolicyPeer{NamespaceSelector: &m.LabelSelector{MatchLabels: map[string]string{v.LabelMetadataName: ns}}}
 	if labels != nil {
@@ -53,10 +62,12 @@ func port(proto v.Protocol, num int32) n.NetworkPolicyPort {
 	return n.NetworkPolicyPort{Protocol: &proto, Port: &x}
 }
 
+// Egress allows a TCP connection to one destination port.
 func Egress(peer n.NetworkPolicyPeer, num int32) n.NetworkPolicyEgressRule {
 	return n.NetworkPolicyEgressRule{To: []n.NetworkPolicyPeer{peer}, Ports: []n.NetworkPolicyPort{port(v.ProtocolTCP, num)}}
 }
 
+// Baseline renders resource limits and network isolation rules.
 func Baseline(p *api.PreviewEnvironment, db *n.NetworkPolicyEgressRule) ([]client.Object, error) {
 	cpu, e := resource.ParseQuantity(p.Spec.Resources.CPU)
 	if e != nil || cpu.Sign() <= 0 {
@@ -87,6 +98,7 @@ func selector(p *api.PreviewEnvironment) map[string]string {
 	return map[string]string{UID: string(p.UID), "app": "preview"}
 }
 
+// App renders the application workload and its routing resources.
 func App(p *api.PreviewEnvironment, domain, secret string) []client.Object {
 	s := p.Spec
 	num := s.Port
